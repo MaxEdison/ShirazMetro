@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">زمان‌بندی مترو شیراز</string>
+    <string name="error_no_internet">اتصال اینترنت برقرار نیست. اتصال خود را بررسی کنید.</string>
+    <string name="error_request_timeout">پاسخی از سرور دریافت نشد. دوباره تلاش کنید.</string>
+    <string name="error_server">سرور موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.</string>
+    <string name="error_too_many_requests">تعداد درخواست‌ها زیاد است. کمی صبر کنید.</string>
+    <string name="error_serialization">خطا در خواندن اطلاعات سرور.</string>
+    <string name="error_not_found">اطلاعات درخواستی یافت نشد.</string>
+    <string name="error_disk_full">فضای ذخیره‌سازی دستگاه پر است.</string>
+    <string name="error_unknown">خطای غیرمنتظره‌ای رخ داد. دوباره تلاش کنید.</string>
+</resources>

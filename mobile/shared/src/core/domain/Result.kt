@@ -38,6 +38,7 @@ inline fun <T, E : RootError> Result<T, E>.onFailure(
             action(error)
             this
         }
+
         is Result.Success -> this
     }
 }

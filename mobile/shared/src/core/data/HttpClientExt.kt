@@ -82,6 +82,7 @@ suspend inline fun <reified T> responseToResult(
                 Result.Error(DataError.Network.SERIALIZATION)
             }
         }
+
         400 -> Result.Error(DataError.Network.BAD_REQUEST)
         401 -> Result.Error(DataError.Network.UNAUTHORIZED)
         403 -> Result.Error(DataError.Network.FORBIDDEN)
