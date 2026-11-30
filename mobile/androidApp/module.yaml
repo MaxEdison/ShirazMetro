@@ -9,5 +9,5 @@ dependencies:
 settings:
   compose: enabled
   android:
-    namespace: com.alirahimi
-    applicationId: com.alirahimi
+    namespace: com.alirahimi.shirazmetro
+    applicationId: com.alirahimi.shirazmetro

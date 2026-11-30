@@ -1,4 +1,4 @@
-package com.alirahimi
+package com.alirahimi.shirazmetro
 
 import androidx.compose.ui.window.ComposeUIViewController
 
