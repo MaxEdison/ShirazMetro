@@ -13,6 +13,7 @@ dependencies:
   - $libs.androidx.lifecycle.viewmodel.compose
   - $libs.androidx.lifecycle.runtime.compose
   - $libs.androidx.datastore.preferences
+  - $libs.okio
   - $libs.koin.core
   - $libs.koin.compose
   - $libs.koin.compose.viewmodel
