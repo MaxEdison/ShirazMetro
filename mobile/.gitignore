@@ -1,11 +1,65 @@
-*.iml
-.kotlin
-build/
+# macOS
 .DS_Store
-captures
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+
+# IDEs (IntelliJ / Android Studio / Fleet / VS Code)
+.idea/
+*.iml
+*.ipr
+*.iws
+.fleet/
+.vscode/
+
+# Kotlin Toolchain / Amper / Gradle / Build outputs
+.kotlin/
+.amper/
+.gradle/
+build/
+**/build/
+local.properties
+captures/
+.cxx/
+.externalNativeBuild/
+*.hprof
+
+# Android artifacts & signing keys
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jks
+*.keystore
+
+# Xcode / iOS
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcuserdatad
+*.moved-aside
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xccheckout
+*.xcscmblueprint
+*.ipa
+*.dSYM.zip
+*.dSYM
 **/module.xcodeproj/*
 !**/module.xcodeproj/project.pbxproj
 !**/module.xcodeproj/xcshareddata/
 !**/module.xcodeproj/project.xcworkspace/
+**/project.xcworkspace/xcuserdata/
 **/xcshareddata/WorkspaceSettings.xcsettings
-xcuserdata
+**/xcshareddata/xcschemes/iosApp.xcscheme
+
+# Logs & temp files
+*.log
+*.tmp
+*.swp
+*~
+
