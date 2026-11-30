@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_title">زمان‌بندی مترو شیراز</string>
+    <string name="hero_subtitle">مبدا و مقصد رو انتخاب کن، مترو بعدی رو همین‌جا ببین</string>
+    <string name="line_1_label">خط ۱</string>
+    <string name="line_2_label">خط ۲</string>
+    <string name="empty_schedule_title">سفرت رو برنامه‌ریزی کن</string>
+    <string name="empty_schedule_subtitle">خط، مبدا و مقصد رو انتخاب کن تا زمان حرکت و رسیدن مترو اینجا نمایش داده بشه.</string>
+    <string name="cd_app_logo">لوگوی شیرازمترو</string>
     <string name="error_no_internet">اتصال اینترنت برقرار نیست. اتصال خود را بررسی کنید.</string>
     <string name="error_request_timeout">پاسخی از سرور دریافت نشد. دوباره تلاش کنید.</string>
     <string name="error_server">سرور موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.</string>
