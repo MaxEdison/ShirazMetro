@@ -65,6 +65,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun ScheduleRoot(
     viewModel: ScheduleViewModel = koinViewModel(),
+    footerContent: @Composable () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
@@ -100,6 +101,7 @@ fun ScheduleRoot(
         singlePaneListState = listState,
         twoPaneResultsListState = resultsListState,
         onAction = viewModel::onAction,
+        footerContent = footerContent,
     )
 }
 
@@ -109,6 +111,7 @@ fun ScheduleScreen(
     onAction: (ScheduleAction) -> Unit,
     singlePaneListState: LazyListState = rememberLazyListState(),
     twoPaneResultsListState: LazyListState = rememberLazyListState(),
+    footerContent: @Composable () -> Unit = {},
 ) {
     val lineAccent = when (state.selectedLine) {
         MetroLine.LINE_1 -> ShirazMetroColors.Line1
@@ -130,6 +133,7 @@ fun ScheduleScreen(
                         metrics = metrics,
                         resultsListState = twoPaneResultsListState,
                         onAction = onAction,
+                        footerContent = footerContent,
                     )
                 } else {
                     SinglePaneScheduleLayout(
@@ -137,6 +141,7 @@ fun ScheduleScreen(
                         metrics = metrics,
                         listState = singlePaneListState,
                         onAction = onAction,
+                        footerContent = footerContent,
                     )
                 }
             }
@@ -166,6 +171,7 @@ private fun SinglePaneScheduleLayout(
     metrics: AdaptiveMetrics,
     listState: LazyListState,
     onAction: (ScheduleAction) -> Unit,
+    footerContent: @Composable () -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -290,9 +296,14 @@ private fun SinglePaneScheduleLayout(
                     }
 
                     item(key = "results_legend") {
-                        ScheduleLegend(modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                        ScheduleLegend(modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
                     }
                 }
+            }
+
+            item(key = "footer") {
+                Spacer(modifier = Modifier.height(6.dp))
+                footerContent()
             }
         }
     }
@@ -304,6 +315,7 @@ private fun TwoPaneScheduleLayout(
     metrics: AdaptiveMetrics,
     resultsListState: LazyListState,
     onAction: (ScheduleAction) -> Unit,
+    footerContent: @Composable () -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -329,6 +341,7 @@ private fun TwoPaneScheduleLayout(
                     modifier = Modifier
                         .weight(0.44f)
                         .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     PlannerCard(
                         state = state,
@@ -336,6 +349,7 @@ private fun TwoPaneScheduleLayout(
                         onAction = onAction,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    footerContent()
                 }
 
                 TwoPaneResultsCard(

@@ -1,18 +1,30 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, built with the [Kotlin Toolchain](https://kotlin-toolchain.org/dev/).
+# 🚇 شیرازمترو — نسخه موبایل (Android & iOS)
 
-- [/androidApp](./androidApp) contains the Android application.
-- [/iosApp](./iosApp) contains the iOS application.
-- [/shared](./shared) holds the code shared across your applications — Compose UI, business logic, and platform-specific implementations. [src](./shared/src) is for common code; the sibling `src@<platform>` folders (for example `src@android`) hold code compiled only for the platform named in the folder.
+اپلیکیشن چندپلتفرمه (Kotlin Multiplatform + Compose Multiplatform) برای مشاهده زمان‌بندی مترو شیراز، هماهنگ با ظاهر و تجربه کاربری [metro.sudoshz.ir](https://metro.sudoshz.ir/).
 
-The `kotlin` (macOS/Linux) and `kotlin.bat` (Windows) scripts in the project root are self-bootstrapping wrappers for the Kotlin Toolchain: they download the pinned toolchain version on first use, so no separate installation is required. Build the whole project with `./kotlin build`.
+## امکانات
+- پشتیبانی از **خط ۱** و **خط ۲** با تغییر رنگ تم و چیدمان کاملاً **RTL** و فونت رسمی **Arad**
+- انتخاب ایستگاه مبدا و مقصد با جستجوی آنی و نرمال‌سازی حروف فارسی/عربی (`ي`/`ك`/نیم‌فاصله)
+- شمارش معکوس زنده تا مترو بعدی، بروزرسانی خودکار هر ۲۰ ثانیه و فیلتر «فقط مترو‌های بعدی»
+- **کش آفلاین** ایستگاه‌ها و تا ۳۰ مسیر اخیر با DataStore (قابل استفاده در تونل مترو و اینترنت ضعیف)
+- چیدمان تطبیقی برای همه ابعاد صفحه (از گوشی‌های کوچک تا تبلت و حالت دو ستونه)
 
-### Running
+## معماری
+ساختار لایه‌محور Clean Architecture + MVI داخل ماژول `shared`:
+- `core/domain`، `core/data`، `core/presentation`، `core/designsystem`
+- `feature/schedule/{domain, data, presentation}`
+- `feature/about/{domain, data, presentation}`
+- `di/` (Koin)
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also run each module from the command line:
+## بیلد و اجرا
+```bash
+cd mobile
 
-- Android app: `./kotlin run -m androidApp`
-- iOS app: `./kotlin run -m iosApp`
+./kotlin build
 
----
+./kotlin run -m androidApp
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html), [Kotlin Toolchain](https://kotlin-toolchain.org/dev/), [Compose Multiplatform](https://kotlinlang.org/compose-multiplatform/).
+./kotlin run -m iosApp
+
+./kotlin test -m shared -p android
+```
