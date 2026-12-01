@@ -1,11 +1,5 @@
 package com.alirahimi.shirazmetro.core.designsystem.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,14 +13,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,17 +39,6 @@ fun HeroHeader(
     modifier: Modifier = Modifier,
 ) {
     val lineColor = MaterialTheme.colorScheme.primary
-    val transition = rememberInfiniteTransition(label = "heroBadgeFloat")
-    val floatOffsetPx by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = if (compact) -8f else -12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3_000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "floatY",
-    )
-
     val badgeSize = if (compact) 56.dp else 72.dp
     val logoSize = if (compact) 34.dp else 44.dp
     val badgeShape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
@@ -68,7 +49,6 @@ fun HeroHeader(
     ) {
         Box(
             modifier = Modifier
-                .graphicsLayer { translationY = floatOffsetPx }
                 .size(badgeSize)
                 .shadow(
                     elevation = 16.dp,
