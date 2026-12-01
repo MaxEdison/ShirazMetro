@@ -21,7 +21,7 @@ class ScheduleCalculatorTest {
     }
 
     @Test
-    fun `classifies past, next, and upcoming trains accurately`() {
+    fun `classifies past next and upcoming trains accurately`() {
         val slots = listOf(
             TrainSlot("08:00", "08:19"),
             TrainSlot("08:15", "08:34"),

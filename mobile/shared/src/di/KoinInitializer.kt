@@ -11,6 +11,7 @@ fun initKoin(appDeclaration: KoinAppDeclaration = {}) {
         modules(
             coreDataModule,
             scheduleDataModule,
+            schedulePresentationModule,
         )
     }
 }
