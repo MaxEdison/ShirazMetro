@@ -25,6 +25,8 @@ dependencies:
   - $libs.kotlinx.coroutines.core
   - $libs.kotlinx.datetime
   - $libs.kermit
+  - $libs.coil.compose
+  - $libs.coil.network.ktor3
 
 dependencies@android:
   - $compose.uiTooling
