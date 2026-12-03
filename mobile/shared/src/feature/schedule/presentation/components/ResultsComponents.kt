@@ -1,6 +1,5 @@
 package com.alirahimi.shirazmetro.feature.schedule.presentation.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -64,7 +63,6 @@ import com.alirahimi.shirazmetro.resources.departure_label
 import com.alirahimi.shirazmetro.resources.empty_schedule_subtitle
 import com.alirahimi.shirazmetro.resources.empty_schedule_title
 import com.alirahimi.shirazmetro.resources.legend_future
-import com.alirahimi.shirazmetro.resources.legend_missed
 import com.alirahimi.shirazmetro.resources.legend_next
 import com.alirahimi.shirazmetro.resources.line_1_label
 import com.alirahimi.shirazmetro.resources.line_2_label
@@ -72,7 +70,6 @@ import com.alirahimi.shirazmetro.resources.loading_schedule
 import com.alirahimi.shirazmetro.resources.next_train_label
 import com.alirahimi.shirazmetro.resources.no_more_trains_today
 import com.alirahimi.shirazmetro.resources.no_service_today
-import com.alirahimi.shirazmetro.resources.only_upcoming_filter
 import com.alirahimi.shirazmetro.resources.retry
 import com.alirahimi.shirazmetro.resources.right_now
 import com.alirahimi.shirazmetro.resources.schedule_load_error_title
@@ -433,55 +430,18 @@ fun NextTrainSummaryCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScheduleListHeader(
     totalCountText: String,
     upcomingCountText: String,
-    onlyUpcoming: Boolean,
-    onToggleOnlyUpcoming: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    val chipShape = RoundedCornerShape(ShirazMetroRadius.Pill)
-    val chipBackground by animateColorAsState(
-        targetValue = if (onlyUpcoming) lineColor.copy(alpha = 0.25f) else Color.Transparent,
-        animationSpec = tween(220),
-        label = "chipBg",
-    )
-    val chipBorder by animateColorAsState(
-        targetValue = if (onlyUpcoming) lineColor else ShirazMetroColors.BorderStrong,
-        animationSpec = tween(220),
-        label = "chipBorder",
-    )
-
-    FlowRow(
+    Text(
+        text = "$upcomingCountText سرویس باقی‌مانده از $totalCountText سرویس",
+        style = MaterialTheme.typography.bodySmall,
+        color = ShirazMetroColors.TextMuted,
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "$totalCountText سرویس · $upcomingCountText سرویس باقی‌مانده",
-            style = MaterialTheme.typography.bodySmall,
-            color = ShirazMetroColors.TextMuted,
-        )
-
-        Box(
-            modifier = Modifier
-                .clip(chipShape)
-                .background(chipBackground)
-                .border(1.dp, chipBorder, chipShape)
-                .clickable(role = Role.Checkbox, onClick = { onToggleOnlyUpcoming(!onlyUpcoming) })
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.only_upcoming_filter),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (onlyUpcoming) Color.White else ShirazMetroColors.TextMuted,
-            )
-        }
-    }
+    )
 }
 
 @Composable
@@ -719,10 +679,6 @@ fun ScheduleLegend(
     ) {
         LegendItem(color = lineColor, label = stringResource(Res.string.legend_next))
         LegendItem(color = ShirazMetroColors.Ok, label = stringResource(Res.string.legend_future))
-        LegendItem(
-            color = Color.White.copy(alpha = 0.3f),
-            label = stringResource(Res.string.legend_missed)
-        )
     }
 }
 

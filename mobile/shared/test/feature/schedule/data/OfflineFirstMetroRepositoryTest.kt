@@ -1,5 +1,6 @@
 package com.alirahimi.shirazmetro.feature.schedule.data
 
+import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -52,26 +53,57 @@ class OfflineFirstMetroRepositoryTest {
         val local = FakeMetroLocalDataSource()
         val repository = OfflineFirstMetroRepository(remote, local, FakeMetroTimeProvider())
 
-        val result = repository.getStations()
-
-        assertThat(result).isInstanceOf<Result.Success<MetroNetwork>>()
-        val network = (result as Result.Success).data
-        assertThat(network.isFromCache).isFalse()
-        assertThat(local.cachedStations?.lines).isEqualTo(sampleNetwork.lines)
+        repository.getStations().test {
+            val first = awaitItem()
+            assertThat(first).isInstanceOf<Result.Success<MetroNetwork>>()
+            assertThat((first as Result.Success).data.isFromCache).isFalse()
+            assertThat(local.cachedStations?.lines).isEqualTo(sampleNetwork.lines)
+            awaitComplete()
+        }
     }
 
     @Test
-    fun `falls back to cached stations when offline`() = runTest {
+    fun `emits cached stations immediately then refreshes from server`() = runTest {
+        val updatedNetwork = sampleNetwork.copy(
+            lines = mapOf(
+                MetroLine.LINE_1 to LineStations(
+                    line = MetroLine.LINE_1,
+                    stations = listOf("نمازی", "احسان"),
+                    intervalMinutes = 12,
+                    lastUpdate = "1405/07/01",
+                ),
+            ),
+        )
+        val remote = FakeMetroRemoteDataSource(stationsResult = Result.Success(updatedNetwork))
+        val local = FakeMetroLocalDataSource(cachedStations = sampleNetwork.copy(isFromCache = true))
+        local.saveSchedule(sampleSchedule)
+        val repository = OfflineFirstMetroRepository(remote, local, FakeMetroTimeProvider())
+
+        repository.getStations().test {
+            val cached = awaitItem() as Result.Success
+            assertThat(cached.data.isFromCache).isTrue()
+
+            val fresh = awaitItem() as Result.Success
+            assertThat(fresh.data.isFromCache).isFalse()
+            assertThat(fresh.data.stationsFor(MetroLine.LINE_1)?.lastUpdate).isEqualTo("1405/07/01")
+            assertThat(local.schedulesCleared).isTrue()
+            awaitComplete()
+        }
+    }
+
+    @Test
+    fun `emits cached stations and stays silent when offline`() = runTest {
         val remote = FakeMetroRemoteDataSource(
             stationsResult = Result.Error(DataError.Network.NO_INTERNET),
         )
         val local = FakeMetroLocalDataSource(cachedStations = sampleNetwork.copy(isFromCache = true))
         val repository = OfflineFirstMetroRepository(remote, local, FakeMetroTimeProvider())
 
-        val result = repository.getStations()
-
-        assertThat(result).isInstanceOf<Result.Success<MetroNetwork>>()
-        assertThat((result as Result.Success).data.isFromCache).isTrue()
+        repository.getStations().test {
+            val cached = awaitItem() as Result.Success
+            assertThat(cached.data.isFromCache).isTrue()
+            awaitComplete()
+        }
     }
 
     @Test
@@ -82,27 +114,50 @@ class OfflineFirstMetroRepositoryTest {
         val local = FakeMetroLocalDataSource()
         val repository = OfflineFirstMetroRepository(remote, local, FakeMetroTimeProvider())
 
-        val result = repository.getStations()
-
-        assertThat(result).isEqualTo(Result.Error(DataError.Network.NO_INTERNET))
+        repository.getStations().test {
+            assertThat(awaitItem()).isEqualTo(Result.Error(DataError.Network.NO_INTERNET))
+            awaitComplete()
+        }
     }
 
     @Test
-    fun `caches schedule on success and serves it when offline`() = runTest {
-        val remote = FakeMetroRemoteDataSource(scheduleResult = Result.Success(sampleSchedule))
+    fun `emits cached schedule immediately then updates from server`() = runTest {
+        val freshSchedule = sampleSchedule.copy(
+            slots = listOf(TrainSlot("06:34", "06:53"), TrainSlot("06:49", "07:08")),
+        )
+        val remote = FakeMetroRemoteDataSource(scheduleResult = Result.Success(freshSchedule))
         val local = FakeMetroLocalDataSource()
+        local.saveSchedule(sampleSchedule)
         val repository = OfflineFirstMetroRepository(remote, local, FakeMetroTimeProvider(epochMillis = 9_999L))
 
-        val onlineResult = repository.getSchedule(sampleQuery)
-        assertThat(onlineResult).isInstanceOf<Result.Success<TripSchedule>>()
-        assertThat((onlineResult as Result.Success).data.isFromCache).isFalse()
-        assertThat(onlineResult.data.cachedAtEpochMillis).isEqualTo(9_999L)
+        repository.getSchedule(sampleQuery).test {
+            val cached = awaitItem() as Result.Success
+            assertThat(cached.data.isFromCache).isTrue()
+            assertThat(cached.data.slots.size).isEqualTo(1)
 
-        remote.scheduleResult = Result.Error(DataError.Network.NO_INTERNET)
-        val offlineResult = repository.getSchedule(sampleQuery)
-        assertThat(offlineResult).isInstanceOf<Result.Success<TripSchedule>>()
-        assertThat((offlineResult as Result.Success).data.isFromCache).isTrue()
-        assertThat(offlineResult.data.slots).isEqualTo(sampleSchedule.slots)
+            val fresh = awaitItem() as Result.Success
+            assertThat(fresh.data.isFromCache).isFalse()
+            assertThat(fresh.data.slots.size).isEqualTo(2)
+            assertThat(fresh.data.cachedAtEpochMillis).isEqualTo(9_999L)
+            awaitComplete()
+        }
+    }
+
+    @Test
+    fun `serves cached schedule when offline`() = runTest {
+        val remote = FakeMetroRemoteDataSource(
+            scheduleResult = Result.Error(DataError.Network.NO_INTERNET),
+        )
+        val local = FakeMetroLocalDataSource()
+        local.saveSchedule(sampleSchedule)
+        val repository = OfflineFirstMetroRepository(remote, local, FakeMetroTimeProvider())
+
+        repository.getSchedule(sampleQuery).test {
+            val cached = awaitItem() as Result.Success
+            assertThat(cached.data.isFromCache).isTrue()
+            assertThat(cached.data.slots).isEqualTo(sampleSchedule.slots)
+            awaitComplete()
+        }
     }
 
     @Test
@@ -138,6 +193,7 @@ private class FakeMetroLocalDataSource(
 ) : MetroLocalDataSource {
     private val cachedSchedules = mutableMapOf<String, TripSchedule>()
     private var selection = SavedSelection()
+    var schedulesCleared = false
 
     override suspend fun getCachedStations(): Result<MetroNetwork, DataError.Local> {
         return cachedStations?.let { Result.Success(it.copy(isFromCache = true)) }
@@ -156,6 +212,12 @@ private class FakeMetroLocalDataSource(
 
     override suspend fun saveSchedule(schedule: TripSchedule): EmptyResult<DataError.Local> {
         cachedSchedules[schedule.query.cacheKey()] = schedule
+        return Result.Success(Unit)
+    }
+
+    override suspend fun clearSchedules(): EmptyResult<DataError.Local> {
+        cachedSchedules.clear()
+        schedulesCleared = true
         return Result.Success(Unit)
     }
 

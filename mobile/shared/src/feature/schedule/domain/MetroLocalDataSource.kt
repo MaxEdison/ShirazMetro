@@ -9,6 +9,7 @@ interface MetroLocalDataSource {
     suspend fun saveStations(network: MetroNetwork): EmptyResult<DataError.Local>
     suspend fun getCachedSchedule(query: ScheduleQuery): Result<TripSchedule, DataError.Local>
     suspend fun saveSchedule(schedule: TripSchedule): EmptyResult<DataError.Local>
+    suspend fun clearSchedules(): EmptyResult<DataError.Local>
     suspend fun getSavedSelection(): SavedSelection
     suspend fun saveSelection(selection: SavedSelection): EmptyResult<DataError.Local>
 }

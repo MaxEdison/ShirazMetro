@@ -12,6 +12,5 @@ sealed interface ScheduleAction {
     data object OnSwapStations : ScheduleAction
     data class OnToggleHoliday(val isHoliday: Boolean) : ScheduleAction
     data object OnCalculateClick : ScheduleAction
-    data class OnToggleOnlyUpcoming(val onlyUpcoming: Boolean) : ScheduleAction
     data object OnScreenResumed : ScheduleAction
 }

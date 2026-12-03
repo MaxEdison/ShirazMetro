@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +45,7 @@ import com.alirahimi.shirazmetro.core.designsystem.calculateAdaptiveMetrics
 import com.alirahimi.shirazmetro.core.designsystem.components.AmbientBackground
 import com.alirahimi.shirazmetro.core.designsystem.components.GlassCard
 import com.alirahimi.shirazmetro.core.designsystem.components.HeroHeader
+import com.alirahimi.shirazmetro.core.designsystem.components.MellowEntrance
 import com.alirahimi.shirazmetro.core.presentation.ObserveAsEvents
 import com.alirahimi.shirazmetro.feature.schedule.domain.MetroLine
 import com.alirahimi.shirazmetro.feature.schedule.domain.TrainStatus
@@ -83,13 +84,8 @@ fun ScheduleRoot(
                     if (listState.layoutInfo.totalItemsCount > 2) {
                         listState.animateScrollToItem(index = 2)
                     }
-                }
-            }
-
-            is ScheduleEvent.ScrollToNextTrain -> {
-                coroutineScope.launch {
-                    if (resultsListState.layoutInfo.totalItemsCount > event.visibleIndex) {
-                        resultsListState.animateScrollToItem(index = event.visibleIndex)
+                    if (resultsListState.layoutInfo.totalItemsCount > 0) {
+                        resultsListState.animateScrollToItem(index = 0)
                     }
                 }
             }
@@ -215,11 +211,18 @@ private fun SinglePaneScheduleLayout(
 
                 ResultsPhase.Loading -> {
                     item(key = "results_loading") {
-                        GlassCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = metrics.cardPadding,
+                        MellowEntrance(
+                            key = "results_loading",
+                            durationMillis = 240,
+                            slideOffsetDp = 10.dp,
+                            initialScale = 0.98f,
                         ) {
-                            LoadingResultsContent()
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = metrics.cardPadding,
+                            ) {
+                                LoadingResultsContent()
+                            }
                         }
                     }
                 }
@@ -260,43 +263,65 @@ private fun SinglePaneScheduleLayout(
 
                 is ResultsPhase.Loaded -> {
                     item(key = "results_summary") {
-                        GlassCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = metrics.cardPadding,
+                        MellowEntrance(
+                            key = "summary_${phase.revealId}",
+                            durationMillis = 500,
+                            slideOffsetDp = 16.dp,
+                            initialScale = 0.96f,
                         ) {
-                            RouteHeader(
-                                startStation = phase.startStation,
-                                destinationStation = phase.destinationStation,
-                                line = phase.line,
-                                isHoliday = phase.isHoliday,
-                                isFromCache = phase.isFromCache,
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            NextTrainSummaryCard(summary = phase.nextTrainSummary)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            ScheduleListHeader(
-                                totalCountText = phase.totalCountText,
-                                upcomingCountText = phase.upcomingCountText,
-                                onlyUpcoming = state.onlyUpcoming,
-                                onToggleOnlyUpcoming = {
-                                    onAction(ScheduleAction.OnToggleOnlyUpcoming(it))
-                                },
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = metrics.cardPadding,
+                            ) {
+                                RouteHeader(
+                                    startStation = phase.startStation,
+                                    destinationStation = phase.destinationStation,
+                                    line = phase.line,
+                                    isHoliday = phase.isHoliday,
+                                    isFromCache = phase.isFromCache,
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                NextTrainSummaryCard(summary = phase.nextTrainSummary)
+                                Spacer(modifier = Modifier.height(14.dp))
+                                ScheduleListHeader(
+                                    totalCountText = phase.totalCountText,
+                                    upcomingCountText = phase.upcomingCountText,
+                                )
+                            }
+                        }
+                    }
+
+                    itemsIndexed(
+                        items = phase.trains,
+                        key = { _, train -> train.index },
+                    ) { visibleIndex, train ->
+                        MellowEntrance(
+                            key = "row_${phase.revealId}_${train.index}",
+                            delayMillis = if (visibleIndex < 8) 70 + visibleIndex * 50 else 0,
+                            durationMillis = 440,
+                            slideOffsetDp = 18.dp,
+                            initialScale = 0.98f,
+                            modifier = Modifier.animateItem(),
+                        ) {
+                            ScheduleItemRow(
+                                item = train,
+                                compact = metrics.isNarrow,
                             )
                         }
                     }
 
-                    items(
-                        items = phase.trains,
-                        key = { it.index },
-                    ) { train ->
-                        ScheduleItemRow(
-                            item = train,
-                            compact = metrics.isNarrow,
-                        )
-                    }
-
-                    item(key = "results_legend") {
-                        ScheduleLegend(modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                    if (phase.trains.isNotEmpty()) {
+                        item(key = "results_legend") {
+                            MellowEntrance(
+                                key = "legend_${phase.revealId}",
+                                delayMillis = 220,
+                                durationMillis = 400,
+                                slideOffsetDp = 8.dp,
+                                initialScale = 1f,
+                            ) {
+                                ScheduleLegend(modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -399,7 +424,14 @@ private fun TwoPaneResultsCard(
                 }
             }
 
-            ResultsPhase.Loading -> LoadingResultsContent()
+            ResultsPhase.Loading -> MellowEntrance(
+                key = "two_pane_loading",
+                durationMillis = 240,
+                slideOffsetDp = 10.dp,
+                initialScale = 0.98f,
+            ) {
+                LoadingResultsContent()
+            }
             is ResultsPhase.Error -> ErrorResultsContent(
                 startStation = state.startStation,
                 destinationStation = state.destinationStation,
@@ -417,22 +449,29 @@ private fun TwoPaneResultsCard(
             )
 
             is ResultsPhase.Loaded -> {
-                RouteHeader(
-                    startStation = phase.startStation,
-                    destinationStation = phase.destinationStation,
-                    line = phase.line,
-                    isHoliday = phase.isHoliday,
-                    isFromCache = phase.isFromCache,
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                NextTrainSummaryCard(summary = phase.nextTrainSummary)
-                Spacer(modifier = Modifier.height(14.dp))
-                ScheduleListHeader(
-                    totalCountText = phase.totalCountText,
-                    upcomingCountText = phase.upcomingCountText,
-                    onlyUpcoming = state.onlyUpcoming,
-                    onToggleOnlyUpcoming = { onAction(ScheduleAction.OnToggleOnlyUpcoming(it)) },
-                )
+                MellowEntrance(
+                    key = "two_pane_summary_${phase.revealId}",
+                    durationMillis = 500,
+                    slideOffsetDp = 14.dp,
+                    initialScale = 0.97f,
+                ) {
+                    Column {
+                        RouteHeader(
+                            startStation = phase.startStation,
+                            destinationStation = phase.destinationStation,
+                            line = phase.line,
+                            isHoliday = phase.isHoliday,
+                            isFromCache = phase.isFromCache,
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        NextTrainSummaryCard(summary = phase.nextTrainSummary)
+                        Spacer(modifier = Modifier.height(14.dp))
+                        ScheduleListHeader(
+                            totalCountText = phase.totalCountText,
+                            upcomingCountText = phase.upcomingCountText,
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyColumn(
                     state = listState,
@@ -442,18 +481,29 @@ private fun TwoPaneResultsCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
-                    items(
+                    itemsIndexed(
                         items = phase.trains,
-                        key = { it.index },
-                    ) { train ->
-                        ScheduleItemRow(
-                            item = train,
-                            compact = false,
-                        )
+                        key = { _, train -> train.index },
+                    ) { visibleIndex, train ->
+                        MellowEntrance(
+                            key = "two_pane_row_${phase.revealId}_${train.index}",
+                            delayMillis = if (visibleIndex < 8) 70 + visibleIndex * 50 else 0,
+                            durationMillis = 440,
+                            slideOffsetDp = 18.dp,
+                            initialScale = 0.98f,
+                            modifier = Modifier.animateItem(),
+                        ) {
+                            ScheduleItemRow(
+                                item = train,
+                                compact = false,
+                            )
+                        }
                     }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                ScheduleLegend()
+                if (phase.trains.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    ScheduleLegend()
+                }
             }
         }
     }
@@ -488,6 +538,7 @@ private fun ScheduleScreenLoadedPreview() {
             startStation = "نمازی",
             destinationStation = "احسان",
             resultsPhase = ResultsPhase.Loaded(
+                revealId = 1,
                 startStation = "نمازی",
                 destinationStation = "احسان",
                 line = MetroLine.LINE_1,
@@ -504,11 +555,9 @@ private fun ScheduleScreenLoadedPreview() {
                 totalCountText = "۴۵",
                 upcomingCountText = "۲۸",
                 trains = listOf(
-                    TrainSlotUi(0, "۰۸:۰۰", "۰۸:۱۹", "۱۹ دقیقه", TrainStatus.PAST),
                     TrainSlotUi(1, "۰۸:۱۵", "۰۸:۳۴", "۱۹ دقیقه", TrainStatus.NEXT),
                     TrainSlotUi(2, "۰۸:۳۰", "۰۸:۴۹", "۱۹ دقیقه", TrainStatus.UPCOMING),
                 ),
-                nextTrainVisibleIndex = 1,
             ),
         ),
         onAction = {},
