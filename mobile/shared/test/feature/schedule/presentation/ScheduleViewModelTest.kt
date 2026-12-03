@@ -25,6 +25,8 @@ import com.alirahimi.shirazmetro.feature.schedule.domain.TrainStatus
 import com.alirahimi.shirazmetro.feature.schedule.domain.TripSchedule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -68,7 +70,7 @@ class ScheduleViewModelTest {
     @Test
     fun `loads stations and restores valid saved selection on init`() = runTest {
         val repository = FakeMetroRepository(
-            stationsResult = Result.Success(sampleNetwork),
+            stationsFlow = flowOf(Result.Success(sampleNetwork)),
             savedSelection = SavedSelection(
                 line = MetroLine.LINE_1,
                 startStation = "نمازی",
@@ -93,7 +95,7 @@ class ScheduleViewModelTest {
 
     @Test
     fun `filters stations using Persian and Arabic normalization`() = runTest {
-        val repository = FakeMetroRepository(stationsResult = Result.Success(sampleNetwork))
+        val repository = FakeMetroRepository(stationsFlow = flowOf(Result.Success(sampleNetwork)))
         val viewModel = ScheduleViewModel(repository, FakeTimeProvider(), refreshIntervalMillis = 0L)
 
         viewModel.onAction(ScheduleAction.OnOpenStationPicker(StationPickerTarget.START))
@@ -104,7 +106,7 @@ class ScheduleViewModelTest {
 
     @Test
     fun `prevents calculation when start and destination are identical`() = runTest {
-        val repository = FakeMetroRepository(stationsResult = Result.Success(sampleNetwork))
+        val repository = FakeMetroRepository(stationsFlow = flowOf(Result.Success(sampleNetwork)))
         val viewModel = ScheduleViewModel(repository, FakeTimeProvider(), refreshIntervalMillis = 0L)
 
         viewModel.onAction(ScheduleAction.OnOpenStationPicker(StationPickerTarget.START))
@@ -119,7 +121,7 @@ class ScheduleViewModelTest {
     @Test
     fun `swaps stations and increments animation trigger`() = runTest {
         val repository = FakeMetroRepository(
-            stationsResult = Result.Success(sampleNetwork),
+            stationsFlow = flowOf(Result.Success(sampleNetwork)),
             savedSelection = SavedSelection(MetroLine.LINE_1, "نمازی", "احسان"),
         )
         val viewModel = ScheduleViewModel(repository, FakeTimeProvider(), refreshIntervalMillis = 0L)
@@ -134,57 +136,60 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun `calculates schedule emits scroll events and supports only upcoming filter`() = runTest {
+    fun `shows only upcoming trains starting from next train and scrolls once on cache plus sync`() = runTest {
         val query = ScheduleQuery(MetroLine.LINE_1, "نمازی", "احسان", isHoliday = false)
-        val repository = FakeMetroRepository(
-            stationsResult = Result.Success(sampleNetwork),
-            savedSelection = SavedSelection(MetroLine.LINE_1, "نمازی", "احسان"),
-            scheduleResult = Result.Success(
-                TripSchedule(
-                    query = query,
-                    slots = listOf(
-                        TrainSlot("08:00", "08:19"),
-                        TrainSlot("08:15", "08:34"),
-                        TrainSlot("08:30", "08:49"),
-                    ),
-                    isFromCache = true,
-                ),
+        val cachedSchedule = TripSchedule(
+            query = query,
+            slots = listOf(
+                TrainSlot("08:00", "08:19"),
+                TrainSlot("08:15", "08:34"),
+                TrainSlot("08:30", "08:49"),
             ),
+            isFromCache = true,
+        )
+        val freshSchedule = cachedSchedule.copy(isFromCache = false)
+        val repository = FakeMetroRepository(
+            stationsFlow = flowOf(Result.Success(sampleNetwork)),
+            savedSelection = SavedSelection(MetroLine.LINE_1, "نمازی", "احسان"),
+            scheduleFlow = flowOf(Result.Success(cachedSchedule), Result.Success(freshSchedule)),
         )
         val viewModel = ScheduleViewModel(
             repository = repository,
             timeProvider = FakeTimeProvider(minutesOfDay = ScheduleCalculator.toMinutes("08:14")),
             refreshIntervalMillis = 0L,
+            minLoadingRevealMillis = 0L,
         )
 
         viewModel.events.test {
             viewModel.onAction(ScheduleAction.OnCalculateClick)
             assertThat(awaitItem()).isEqualTo(ScheduleEvent.ScrollToResults)
-            assertThat(awaitItem()).isEqualTo(ScheduleEvent.ScrollToNextTrain(1))
+            expectNoEvents()
         }
 
         val loaded = viewModel.state.value.resultsPhase
         assertThat(loaded).isInstanceOf<ResultsPhase.Loaded>()
         val phase = loaded as ResultsPhase.Loaded
-        assertThat(phase.isFromCache).isTrue()
-        assertThat(phase.trains.size).isEqualTo(3)
+        assertThat(phase.isFromCache).isFalse()
+        assertThat(phase.trains.size).isEqualTo(2)
+        assertThat(phase.trains.none { it.status == TrainStatus.PAST }).isTrue()
+        assertThat(phase.trains.first().status).isEqualTo(TrainStatus.ARRIVING_SOON)
+        assertThat(phase.trains.first().departureText).isEqualTo("۰۸:۱۵")
         assertThat(phase.nextTrainSummary?.isArrivingSoon).isEqualTo(true)
-        assertThat(phase.nextTrainSummary?.departureText).isEqualTo("۰۸:۱۵")
-
-        viewModel.onAction(ScheduleAction.OnToggleOnlyUpcoming(true))
-        val filtered = viewModel.state.value.resultsPhase as ResultsPhase.Loaded
-        assertThat(filtered.trains.size).isEqualTo(2)
-        assertThat(filtered.trains.none { it.status == TrainStatus.PAST }).isTrue()
     }
 
     @Test
     fun `shows error phase when schedule fetch fails`() = runTest {
         val repository = FakeMetroRepository(
-            stationsResult = Result.Success(sampleNetwork),
+            stationsFlow = flowOf(Result.Success(sampleNetwork)),
             savedSelection = SavedSelection(MetroLine.LINE_1, "نمازی", "احسان"),
-            scheduleResult = Result.Error(DataError.Network.NO_INTERNET),
+            scheduleFlow = flowOf(Result.Error(DataError.Network.NO_INTERNET)),
         )
-        val viewModel = ScheduleViewModel(repository, FakeTimeProvider(), refreshIntervalMillis = 0L)
+        val viewModel = ScheduleViewModel(
+            repository = repository,
+            timeProvider = FakeTimeProvider(),
+            refreshIntervalMillis = 0L,
+            minLoadingRevealMillis = 0L,
+        )
 
         viewModel.onAction(ScheduleAction.OnCalculateClick)
 
@@ -195,13 +200,20 @@ class ScheduleViewModelTest {
     fun `clears stale results when switching line or holiday`() = runTest {
         val query = ScheduleQuery(MetroLine.LINE_1, "نمازی", "احسان", isHoliday = false)
         val repository = FakeMetroRepository(
-            stationsResult = Result.Success(sampleNetwork),
+            stationsFlow = flowOf(Result.Success(sampleNetwork)),
             savedSelection = SavedSelection(MetroLine.LINE_1, "نمازی", "احسان"),
-            scheduleResult = Result.Success(
-                TripSchedule(query = query, slots = listOf(TrainSlot("08:15", "08:34"))),
+            scheduleFlow = flowOf(
+                Result.Success(
+                    TripSchedule(query = query, slots = listOf(TrainSlot("08:15", "08:34"))),
+                ),
             ),
         )
-        val viewModel = ScheduleViewModel(repository, FakeTimeProvider(), refreshIntervalMillis = 0L)
+        val viewModel = ScheduleViewModel(
+            repository = repository,
+            timeProvider = FakeTimeProvider(),
+            refreshIntervalMillis = 0L,
+            minLoadingRevealMillis = 0L,
+        )
 
         viewModel.onAction(ScheduleAction.OnCalculateClick)
         assertThat(viewModel.state.value.resultsPhase).isInstanceOf<ResultsPhase.Loaded>()
@@ -218,12 +230,12 @@ class ScheduleViewModelTest {
 }
 
 private class FakeMetroRepository(
-    var stationsResult: Result<MetroNetwork, DataError> = Result.Error(DataError.Network.UNKNOWN),
-    var scheduleResult: Result<TripSchedule, DataError> = Result.Error(DataError.Network.UNKNOWN),
+    var stationsFlow: Flow<Result<MetroNetwork, DataError>> = flowOf(Result.Error(DataError.Network.UNKNOWN)),
+    var scheduleFlow: Flow<Result<TripSchedule, DataError>> = flowOf(Result.Error(DataError.Network.UNKNOWN)),
     var savedSelection: SavedSelection = SavedSelection(),
 ) : MetroRepository {
-    override suspend fun getStations(): Result<MetroNetwork, DataError> = stationsResult
-    override suspend fun getSchedule(query: ScheduleQuery): Result<TripSchedule, DataError> = scheduleResult
+    override fun getStations(): Flow<Result<MetroNetwork, DataError>> = stationsFlow
+    override fun getSchedule(query: ScheduleQuery): Flow<Result<TripSchedule, DataError>> = scheduleFlow
     override suspend fun getSavedSelection(): SavedSelection = savedSelection
     override suspend fun saveSelection(selection: SavedSelection): EmptyResult<DataError.Local> {
         savedSelection = selection

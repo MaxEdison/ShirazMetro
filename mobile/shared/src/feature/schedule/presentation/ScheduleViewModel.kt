@@ -26,11 +26,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 class ScheduleViewModel(
     private val repository: MetroRepository,
     private val timeProvider: MetroTimeProvider,
     private val refreshIntervalMillis: Long = DEFAULT_REFRESH_INTERVAL_MS,
+    private val minLoadingRevealMillis: Long = DEFAULT_MIN_LOADING_REVEAL_MS,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -43,6 +45,9 @@ class ScheduleViewModel(
 
     private var metroNetwork: MetroNetwork? = null
     private var activeSchedule: TripSchedule? = null
+    private var activeRevealId = 0
+    private var hasRestoredSelection = false
+    private var stationsJob: Job? = null
     private var calculateJob: Job? = null
     private var tickerJob: Job? = null
 
@@ -61,44 +66,66 @@ class ScheduleViewModel(
             is ScheduleAction.OnSwapStations -> swapStations()
             is ScheduleAction.OnToggleHoliday -> toggleHoliday(action.isHoliday)
             is ScheduleAction.OnCalculateClick -> calculateSchedule()
-            is ScheduleAction.OnToggleOnlyUpcoming -> toggleOnlyUpcoming(action.onlyUpcoming)
             is ScheduleAction.OnScreenResumed -> refreshEvaluatedSchedule()
         }
     }
 
     private fun loadStations() {
-        viewModelScope.launch {
+        stationsJob?.cancel()
+        stationsJob = viewModelScope.launch {
             _state.update {
                 it.copy(
-                    isStationsLoading = true,
+                    isStationsLoading = it.availableStations.isEmpty(),
                     stationsError = null,
                 )
             }
-            repository.getStations()
-                .onSuccess { network ->
-                    metroNetwork = network
-                    val saved = repository.getSavedSelection()
-                    val resolvedLine = if (network.stationsFor(saved.line) != null) {
-                        saved.line
-                    } else {
-                        MetroLine.LINE_1
+            repository.getStations().collect { result ->
+                result
+                    .onSuccess { network ->
+                        metroNetwork = network
+                        if (!hasRestoredSelection) {
+                            hasRestoredSelection = true
+                            val saved = repository.getSavedSelection()
+                            val resolvedLine = if (network.stationsFor(saved.line) != null) {
+                                saved.line
+                            } else {
+                                MetroLine.LINE_1
+                            }
+                            applyLine(
+                                line = resolvedLine,
+                                network = network,
+                                restoreStart = saved.startStation,
+                                restoreDestination = saved.destinationStation,
+                                persist = false,
+                                keepPickerOpen = false,
+                            )
+                        } else {
+                            val current = _state.value
+                            val resolvedLine =
+                                if (network.stationsFor(current.selectedLine) != null) {
+                                    current.selectedLine
+                                } else {
+                                    MetroLine.LINE_1
+                                }
+                            applyLine(
+                                line = resolvedLine,
+                                network = network,
+                                restoreStart = current.startStation,
+                                restoreDestination = current.destinationStation,
+                                persist = false,
+                                keepPickerOpen = true,
+                            )
+                        }
                     }
-                    applyLine(
-                        line = resolvedLine,
-                        network = network,
-                        restoreStart = saved.startStation,
-                        restoreDestination = saved.destinationStation,
-                        persist = false,
-                    )
-                }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(
-                            isStationsLoading = false,
-                            stationsError = error.toUiText(),
-                        )
+                    .onFailure { error ->
+                        _state.update {
+                            it.copy(
+                                isStationsLoading = false,
+                                stationsError = error.toUiText(),
+                            )
+                        }
                     }
-                }
+            }
         }
     }
 
@@ -114,6 +141,7 @@ class ScheduleViewModel(
             restoreStart = "",
             restoreDestination = "",
             persist = true,
+            keepPickerOpen = false,
         )
     }
 
@@ -123,25 +151,32 @@ class ScheduleViewModel(
         restoreStart: String,
         restoreDestination: String,
         persist: Boolean,
+        keepPickerOpen: Boolean,
     ) {
         val lineStations = network.stationsFor(line)
         val stations = lineStations?.stations.orEmpty()
         val validStart = restoreStart.takeIf { it in stations }.orEmpty()
         val validDestination = restoreDestination.takeIf { it in stations }.orEmpty()
 
-        _state.update {
-            it.copy(
+        _state.update { current ->
+            val query = if (keepPickerOpen) current.stationSearchQuery else ""
+            val filtered = if (query.isEmpty()) {
+                stations
+            } else {
+                stations.filter { PersianTextNormalizer.matches(it, query) }
+            }
+            current.copy(
                 selectedLine = line,
                 availableStations = stations,
-                filteredStations = stations,
+                filteredStations = filtered,
                 lineMetaText = formatLineMeta(lineStations),
                 isStationsLoading = false,
                 isStationsFromCache = network.isFromCache,
                 stationsError = null,
                 startStation = validStart,
                 destinationStation = validDestination,
-                activePicker = null,
-                stationSearchQuery = "",
+                activePicker = if (keepPickerOpen) current.activePicker else null,
+                stationSearchQuery = query,
             )
         }
 
@@ -239,47 +274,50 @@ class ScheduleViewModel(
         stopTicker()
 
         calculateJob = viewModelScope.launch {
+            activeRevealId++
+            val revealId = activeRevealId
+            val startedAt = timeProvider.currentEpochMillis()
             _state.update { it.copy(resultsPhase = ResultsPhase.Loading) }
+            var hasScrolledToResults = false
 
-            repository.getSchedule(query)
-                .onSuccess { tripSchedule ->
-                    activeSchedule = tripSchedule
-                    if (tripSchedule.slots.isEmpty()) {
-                        _state.update { it.copy(resultsPhase = ResultsPhase.NoService) }
-                        _events.send(ScheduleEvent.ScrollToResults)
-                    } else {
-                        val loaded = buildLoadedPhase(
-                            schedule = tripSchedule,
-                            onlyUpcoming = _state.value.onlyUpcoming,
-                        )
-                        _state.update { it.copy(resultsPhase = loaded) }
-                        startTicker()
-                        _events.send(ScheduleEvent.ScrollToResults)
-                        loaded.nextTrainVisibleIndex?.let { nextIndex ->
-                            _events.send(ScheduleEvent.ScrollToNextTrain(nextIndex))
+            repository.getSchedule(query).collect { result ->
+                if (!hasScrolledToResults && minLoadingRevealMillis > 0L) {
+                    val elapsed = (timeProvider.currentEpochMillis() - startedAt).coerceAtLeast(0L)
+                    val remaining = minLoadingRevealMillis - elapsed
+                    if (remaining > 0L) {
+                        delay(remaining)
+                    }
+                }
+                result
+                    .onSuccess { tripSchedule ->
+                        activeSchedule = tripSchedule
+                        if (tripSchedule.slots.isEmpty()) {
+                            stopTicker()
+                            _state.update { it.copy(resultsPhase = ResultsPhase.NoService) }
+                        } else {
+                            val loaded = buildLoadedPhase(
+                                schedule = tripSchedule,
+                                revealId = revealId,
+                            )
+                            _state.update { it.copy(resultsPhase = loaded) }
+                            startTicker()
+                        }
+                        if (!hasScrolledToResults) {
+                            hasScrolledToResults = true
+                            _events.send(ScheduleEvent.ScrollToResults)
                         }
                     }
-                }
-                .onFailure { error ->
-                    activeSchedule = null
-                    _state.update {
-                        it.copy(resultsPhase = ResultsPhase.Error(error.toUiText()))
+                    .onFailure { error ->
+                        activeSchedule = null
+                        stopTicker()
+                        _state.update {
+                            it.copy(resultsPhase = ResultsPhase.Error(error.toUiText()))
+                        }
+                        if (!hasScrolledToResults) {
+                            hasScrolledToResults = true
+                            _events.send(ScheduleEvent.ScrollToResults)
+                        }
                     }
-                    _events.send(ScheduleEvent.ScrollToResults)
-                }
-        }
-    }
-
-    private fun toggleOnlyUpcoming(onlyUpcoming: Boolean) {
-        _state.update { it.copy(onlyUpcoming = onlyUpcoming) }
-        val schedule = activeSchedule ?: return
-        if (schedule.slots.isEmpty()) return
-
-        val loaded = buildLoadedPhase(schedule = schedule, onlyUpcoming = onlyUpcoming)
-        _state.update { it.copy(resultsPhase = loaded) }
-        loaded.nextTrainVisibleIndex?.let { nextIndex ->
-            viewModelScope.launch {
-                _events.send(ScheduleEvent.ScrollToNextTrain(nextIndex))
             }
         }
     }
@@ -289,30 +327,25 @@ class ScheduleViewModel(
         if (schedule.slots.isEmpty()) return
         val loaded = buildLoadedPhase(
             schedule = schedule,
-            onlyUpcoming = _state.value.onlyUpcoming,
+            revealId = activeRevealId,
         )
         _state.update { it.copy(resultsPhase = loaded) }
     }
 
     private fun buildLoadedPhase(
         schedule: TripSchedule,
-        onlyUpcoming: Boolean,
+        revealId: Int,
     ): ResultsPhase.Loaded {
         val evaluated = ScheduleCalculator.evaluate(
             slots = schedule.slots,
             nowMinutes = timeProvider.currentMinutesOfDay(),
         )
-        val filtered = if (onlyUpcoming) {
-            evaluated.trains.filter { it.status != TrainStatus.PAST }
-        } else {
-            evaluated.trains
-        }
-        val uiTrains = filtered.map { it.toTrainSlotUi() }
-        val nextVisibleIndex = uiTrains.indexOfFirst {
-            it.status == TrainStatus.ARRIVING_SOON || it.status == TrainStatus.NEXT
-        }.takeIf { it >= 0 }
+        val upcomingTrains = evaluated.trains
+            .filter { it.status != TrainStatus.PAST }
+            .map { it.toTrainSlotUi() }
 
         return ResultsPhase.Loaded(
+            revealId = revealId,
             startStation = schedule.query.startStation,
             destinationStation = schedule.query.destinationStation,
             line = schedule.query.line,
@@ -321,8 +354,7 @@ class ScheduleViewModel(
             nextTrainSummary = evaluated.nextTrain?.toNextTrainSummaryUi(),
             totalCountText = evaluated.totalCount.toPersianDigits(),
             upcomingCountText = evaluated.upcomingCount.toPersianDigits(),
-            trains = uiTrains,
-            nextTrainVisibleIndex = nextVisibleIndex,
+            trains = upcomingTrains,
         )
     }
 
@@ -355,7 +387,7 @@ class ScheduleViewModel(
         if (refreshIntervalMillis <= 0L) return
         tickerJob = viewModelScope.launch {
             while (isActive) {
-                delay(refreshIntervalMillis)
+                delay(refreshIntervalMillis.milliseconds)
                 refreshEvaluatedSchedule()
             }
         }
@@ -397,5 +429,6 @@ class ScheduleViewModel(
 
     companion object {
         const val DEFAULT_REFRESH_INTERVAL_MS = 20_000L
+        const val DEFAULT_MIN_LOADING_REVEAL_MS = 240L
     }
 }

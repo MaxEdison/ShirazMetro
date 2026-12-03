@@ -35,10 +35,8 @@
     <string name="trip_duration">مدت سفر</string>
     <string name="departure_label">حرکت</string>
     <string name="arrival_label">رسیدن</string>
-    <string name="only_upcoming_filter">فقط مترو‌های بعدی</string>
     <string name="legend_next">بعدی</string>
     <string name="legend_future">پیش رو</string>
-    <string name="legend_missed">گذشته</string>
     <string name="offline_cache_badge">حالت آفلاین · داده ذخیره شده</string>
     <string name="donate_title">حمایت از شیرازمترو</string>
     <string name="donate_subtitle">پشتیبانی از ادامه توسعه رایگان و متن‌باز</string>

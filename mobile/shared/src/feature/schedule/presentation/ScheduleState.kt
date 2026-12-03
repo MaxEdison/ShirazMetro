@@ -13,6 +13,7 @@ sealed interface ResultsPhase {
 
     @Stable
     data class Loaded(
+        val revealId: Int,
         val startStation: String,
         val destinationStation: String,
         val line: MetroLine,
@@ -22,7 +23,6 @@ sealed interface ResultsPhase {
         val totalCountText: String,
         val upcomingCountText: String,
         val trains: List<TrainSlotUi>,
-        val nextTrainVisibleIndex: Int?,
     ) : ResultsPhase
 }
 
@@ -38,7 +38,6 @@ data class ScheduleState(
     val startStation: String = "",
     val destinationStation: String = "",
     val isHoliday: Boolean = false,
-    val onlyUpcoming: Boolean = false,
     val swapAnimationTrigger: Int = 0,
     val activePicker: StationPickerTarget? = null,
     val stationSearchQuery: String = "",

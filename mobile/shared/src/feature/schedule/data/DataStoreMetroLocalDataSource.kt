@@ -105,6 +105,18 @@ class DataStoreMetroLocalDataSource(
         }
     }
 
+    override suspend fun clearSchedules(): EmptyResult<DataError.Local> {
+        return try {
+            dataStore.edit { prefs ->
+                prefs.remove(KEY_SCHEDULES_CACHE)
+            }
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Logger.withTag("MetroCache").w(e) { "Failed to clear schedule cache" }
+            Result.Error(DataError.Local.UNKNOWN)
+        }
+    }
+
     override suspend fun getSavedSelection(): SavedSelection {
         return try {
             val raw = dataStore.data.first()[KEY_SAVED_SELECTION] ?: return SavedSelection()
