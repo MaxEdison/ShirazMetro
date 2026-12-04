@@ -1,0 +1,53 @@
+product:
+  type: kmp/lib
+  platforms: [ android, iosArm64, iosSimulatorArm64 ]
+
+dependencies:
+  - $compose.runtime
+  - $compose.foundation
+  - $compose.material3
+  - $compose.ui
+  - $compose.components.resources
+  - $compose.preview
+  - $compose.hotReload.runtimeApi
+  - $libs.androidx.lifecycle.viewmodel.compose
+  - $libs.androidx.lifecycle.runtime.compose
+  - $libs.androidx.datastore.preferences
+  - $libs.okio
+  - $libs.koin.core
+  - $libs.koin.compose
+  - $libs.koin.compose.viewmodel
+  - $libs.ktor.client.core
+  - $libs.ktor.client.content.negotiation
+  - $libs.ktor.serialization.kotlinx.json
+  - $libs.ktor.client.logging
+  - $kotlin.serialization.json
+  - $libs.kotlinx.coroutines.core
+  - $libs.kotlinx.datetime
+  - $libs.kermit
+  - $libs.coil.compose
+  - $libs.coil.network.ktor3
+
+dependencies@android:
+  - $compose.uiTooling
+  - $libs.ktor.client.okhttp
+
+dependencies@ios:
+  - $libs.ktor.client.darwin
+
+test-dependencies:
+  - $libs.kotlinx.coroutines.test
+  - $libs.turbine
+  - $libs.assertk
+
+settings:
+  compose:
+    enabled: true
+    resources:
+      packageName: com.alirahimi.shirazmetro.resources
+      # Generate public accessors so other modules (and previews) can use Res.*
+      exposedAccessors: true
+  kotlin:
+    serialization: enabled
+  ktor:
+    enabled: true
