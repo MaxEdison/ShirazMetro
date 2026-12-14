@@ -269,6 +269,38 @@
         </footer>
     </div>
 
+
+    <!-- ======================= Trip detail ======================= -->
+    <div class="trip-sheet" id="trip-sheet" role="dialog" aria-modal="true" aria-labelledby="trip-title" hidden>
+        <div class="trip-backdrop" id="trip-backdrop"></div>
+        <div class="trip-panel">
+            <header class="trip-head">
+                <div>
+                    <h2 id="trip-title"></h2>
+                    <p class="trip-times">حرکت <b id="trip-dep"></b> · رسیدن <b id="trip-arr"></b></p>
+                </div>
+                <button type="button" class="trip-close" id="trip-close" aria-label="بستن">✕</button>
+            </header>
+
+            <div class="trip-status-card" aria-live="polite">
+                <span class="trip-pulse" aria-hidden="true"></span>
+                <div class="trip-status-text">
+                    <strong id="trip-status"></strong>
+                    <span id="trip-sub"></span>
+                </div>
+                <div class="trip-eta" id="trip-eta">
+                    <small id="trip-eta-label"></small>
+                    <b id="trip-eta-value"></b>
+                </div>
+            </div>
+
+            <div class="trip-body" id="trip-body">
+                <div class="trip-map" id="trip-map"></div>
+            </div>
+            <p class="trip-note" id="trip-note"></p>
+        </div>
+    </div>
+
     <script src="script.js"></script>
     <script defer src="https://cloud.umami.is/script.js" data-website-id="dc3d9773-0483-4347-914c-ee4f781a1c2f"></script>
     <script type="application/ld+json">
