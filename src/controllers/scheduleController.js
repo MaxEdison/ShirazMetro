@@ -12,6 +12,8 @@ import {
     addTripTime 
 } from '../services/scheduleService.js';
 
+import { timeToDate } from '../utils/timeUtils.js';
+
 export const getSchedule = (req, res) => {
     const reeq = req.query;
 
@@ -80,6 +82,16 @@ export const getSchedule = (req, res) => {
     );
 
     const fullSchedule = addTripTime(startTimes, tripDuration);
+
+    // Cumulative minutes from the first station of this direction to every
+    // station of the line. The frontend uses it to place a train on the route.
+    const directionTimes = isForward ? scheduleTimesForward[line] : scheduleTimesBackward[line];
+    const directionStations = Object.keys(directionTimes);
+    const firstStop = timeToDate(directionTimes[directionStations[0]].start);
+    const stops = directionStations.map((station) => ({
+        station,
+        minutes: (timeToDate(directionTimes[station].start) - firstStop) / 60000,
+    }));
 
     res.json({
         startStation,
