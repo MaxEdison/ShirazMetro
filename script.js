@@ -22,7 +22,11 @@ const state = {
     requestId: 0,
     resultKey: "",
     schedule: [],
-    refreshTimer: null
+    refreshTimer: null,
+    trip: null,
+    liveTimer: null,
+    liveIndex: -1,
+    lastFocus: null
 };
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
