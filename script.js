@@ -689,6 +689,224 @@ async function calculate() {
     }
 }
 
+
+
+/* ---------------------------------------------------------
+   Trip detail (route map + live train position)
+   ---------------------------------------------------------
+   There is no GPS feed: the position is derived from the timetable.
+   If the API returns `stops` ([{station, minutes}] from the first station of
+   the direction) segment times are exact; otherwise they are spread evenly. */
+
+const DWELL_S = 20;   // seconds a train is shown "at" a station
+const ROW_H = 52;     // must match .ts-row height in CSS
+
+function nowSeconds() {
+    const d = new Date();
+    return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+}
+
+function formatClock(sec) {
+    const s = Math.max(0, Math.round(sec));
+    const m = Math.floor(s / 60);
+    return toFa(`${m}:${String(s % 60).padStart(2, "0")}`);
+}
+
+function buildTripModel(schedule, meta) {
+    const all = state.metroData[state.line].stations;
+    const forward = all.indexOf(meta.start) < all.indexOf(meta.destination);
+    const route = forward ? all.slice() : all.slice().reverse();
+    const from = route.indexOf(meta.start);
+    const to = route.indexOf(meta.destination);
+
+    const exact = Array.isArray(meta.stops) && meta.stops.length === route.length;
+    let cum;
+    if (exact) {
+        cum = meta.stops.map((s) => Number(s.minutes) * 60);
+    } else {
+        const first = schedule[0];
+        const total = Number(meta.tripDuration) ||
+            (first ? durationBetween(first.departure, first.arrival) : 0);
+        const seg = (total * 60) / Math.max(1, to - from);
+        cum = route.map((_, i) => i * seg);
+    }
+    return { route, from, to, cum, exact };
+}
+
+/** Where is the train that leaves the passenger's origin at `depSec`? */
+function locateTrain(trip, depSec, nowSec) {
+    const { cum } = trip;
+    const e = nowSec - (depSec - cum[trip.from]); // seconds since it left the line's first station
+    const last = cum.length - 1;
+    if (e < 0) return { phase: "waiting", pos: 0, i: 0, e };
+    if (e >= cum[last]) return { phase: "end", pos: last, i: last, e };
+    let i = 0;
+    while (e >= cum[i + 1]) i++;
+    const frac = (e - cum[i]) / (cum[i + 1] - cum[i]);
+    return { phase: e - cum[i] < DWELL_S ? "station" : "moving", pos: i + frac, i, frac, e };
+}
+
+function describeTrip(trip, depSec, nowSec) {
+    const loc = locateTrain(trip, depSec, nowSec);
+    const { route, cum, from, to } = trip;
+    const arrSec = depSec + (cum[to] - cum[from]);
+    const dest = route[to];
+    const out = { loc, tone: "" };
+
+    if (nowSec >= arrSec) {
+        out.tone = "done";
+        out.title = "قطار به مقصد رسیده است";
+        out.sub = `ایستگاه ${dest}`;
+        out.eta = null;
+    } else if (loc.phase === "waiting") {
+        out.tone = "idle";
+        out.title = "قطار هنوز حرکت نکرده است";
+        out.sub = `حرکت از ${route[0]} تا ${formatMinutes(Math.ceil((depSec - cum[from] - nowSec) / 60))} دیگر`;
+        out.eta = { label: "تا رسیدن به مبدا", value: depSec - nowSec };
+    } else {
+        const where = loc.phase === "moving"
+            ? `بین ${route[loc.i]} و ${route[loc.i + 1]}`
+            : `در ایستگاه ${route[loc.i]}`;
+        if (nowSec < depSec) {
+            out.tone = "coming";
+            out.title = "قطار در راه مبدا است";
+            out.sub = `${where} · ${toFa(from - loc.i)} ایستگاه تا مبدا`;
+            out.eta = { label: `تا رسیدن به ${route[from]}`, value: depSec - nowSec };
+        } else {
+            out.tone = "live";
+            out.title = loc.phase === "moving" ? "قطار در حال حرکت است" : `قطار در ایستگاه ${route[loc.i]} است`;
+            out.sub = loc.phase === "moving" ? where : "توقف کوتاه";
+            out.eta = { label: `تا رسیدن به ${dest}`, value: arrSec - nowSec };
+        }
+    }
+    return out;
+}
+
+function buildTripSheet() {
+    const rows = [];
+    const t = state.trip;
+    t.route.forEach((name, i) => {
+        const row = document.createElement("div");
+        row.className = "ts-row";
+        row.dataset.i = String(i);
+        row.classList.toggle("in-trip", i >= t.from && i <= t.to);
+        row.classList.toggle("is-end", i === t.from || i === t.to);
+        const label = document.createElement("span");
+        label.className = "ts-name";
+        label.textContent = name;
+        const tag = document.createElement("small");
+        tag.className = "ts-tag";
+        tag.textContent = i === t.from ? "مبدا" : i === t.to ? "مقصد" : "";
+        const time = document.createElement("small");
+        time.className = "ts-time";
+        row.append(label, tag, time);
+        rows.push(row);
+    });
+    const map = $("trip-map");
+    const marker = document.createElement("div");
+    marker.className = "ts-train";
+    marker.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="4"/><circle cx="9" cy="20" r="1.6"/><circle cx="15" cy="20" r="1.6"/></svg>';
+    map.replaceChildren(...rows, marker);
+    map.style.setProperty("--rows", t.route.length);
+}
+
+function renderTrip() {
+    const train = state.schedule[state.liveIndex];
+    const trip = state.trip;
+    if (!train || !trip) return;
+
+    const dep = toMinutes(train.departure) * 60;
+    const now = nowSeconds();
+    const d = describeTrip(trip, dep, now);
+    const sheet = $("trip-sheet");
+    sheet.dataset.tone = d.tone;
+
+    $("trip-status").textContent = d.title;
+    $("trip-sub").textContent = d.sub;
+    const eta = $("trip-eta");
+    eta.hidden = !d.eta;
+    if (d.eta) {
+        $("trip-eta-label").textContent = d.eta.label;
+        $("trip-eta-value").textContent = formatClock(d.eta.value);
+    }
+
+    const firstDep = dep - trip.cum[trip.from];
+    const rows = $("trip-map").querySelectorAll(".ts-row");
+    rows.forEach((row, i) => {
+        const at = firstDep + trip.cum[i];
+        row.classList.toggle("passed", now >= at + DWELL_S);
+        const clock = Math.round(at / 60);
+        row.querySelector(".ts-time").textContent =
+            toFa(`${String(Math.floor(clock / 60) % 24).padStart(2, "0")}:${String(clock % 60).padStart(2, "0")}`);
+    });
+
+    const marker = $("trip-map").querySelector(".ts-train");
+    marker.style.transform = `translateY(${d.loc.pos * ROW_H}px)`;
+    marker.classList.toggle("is-moving", d.loc.phase === "moving");
+}
+
+function openTrip(index) {
+    if (!state.trip || !state.schedule[index]) return;
+    state.liveIndex = index;
+    state.lastFocus = document.activeElement;
+
+    const train = state.schedule[index];
+    $("trip-title").textContent = `${state.trip.route[state.trip.from]} ← ${state.trip.route[state.trip.to]}`;
+    $("trip-note").textContent = state.trip.exact
+        ? "موقعیت قطار بر اساس برنامه زمان‌بندی محاسبه می‌شود."
+        : "موقعیت قطار بر اساس برنامه زمان‌بندی و به‌صورت تخمینی محاسبه می‌شود.";
+    $("trip-dep").textContent = toFa(train.departure);
+    $("trip-arr").textContent = toFa(train.arrival);
+
+    buildTripSheet();
+    renderTrip();
+
+    $("trip-sheet").hidden = false;
+    document.body.classList.add("sheet-open");
+    requestAnimationFrame(() => {
+        $("trip-sheet").classList.add("open");
+        const body = $("trip-body");
+        const y = Math.max(0, locateTrain(state.trip, toMinutes(train.departure) * 60, nowSeconds()).pos * ROW_H - body.clientHeight / 2);
+        body.scrollTop = y;
+    });
+
+    clearInterval(state.liveTimer);
+    state.liveTimer = setInterval(renderTrip, 1000);
+    $("trip-close").focus({ preventScroll: true });
+}
+
+function closeTrip() {
+    clearInterval(state.liveTimer);
+    state.liveTimer = null;
+    state.liveIndex = -1;
+    const sheet = $("trip-sheet");
+    if (!sheet || sheet.hidden) return;
+    sheet.classList.remove("open");
+    sheet.hidden = true;
+    document.body.classList.remove("sheet-open");
+    if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus({ preventScroll: true });
+}
+
+function setupTripSheet() {
+    const list = $("schedule");
+    const pick = (event) => {
+        const item = event.target.closest(".schedule-item");
+        if (item) openTrip(Number(item.dataset.index));
+    };
+    list.addEventListener("click", pick);
+    list.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            pick(event);
+        }
+    });
+    $("trip-close").addEventListener("click", closeTrip);
+    $("trip-backdrop").addEventListener("click", closeTrip);
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !$("trip-sheet").hidden) closeTrip();
+    });
+}
+
 /* ---------------------------------------------------------
    Contributors
    --------------------------------------------------------- */
