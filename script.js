@@ -673,7 +673,9 @@ async function calculate() {
         if (requestId !== state.requestId) return; // a newer request / change superseded this one
 
         state.resultKey = key;
-        displaySchedule(Array.isArray(data.schedule) ? data.schedule : [], { start, destination, holiday: isHoliday });
+        displaySchedule(Array.isArray(data.schedule) ? data.schedule : [], {
+            start, destination, holiday: isHoliday, stops: data.stops, tripDuration: data.tripDuration
+        });
     } catch (error) {
         if (requestId !== state.requestId) return;
         console.error("Error fetching schedule:", error);
