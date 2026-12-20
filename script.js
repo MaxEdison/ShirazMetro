@@ -501,6 +501,10 @@ function buildScheduleItem({ departure, arrival }, index) {
     item.className = "schedule-item";
     item.style.setProperty("--n", index);
     item.dataset.departure = String(toMinutes(departure));
+    item.dataset.index = String(index);
+    item.tabIndex = 0;
+    item.setAttribute("role", "button");
+    item.setAttribute("aria-label", `جزئیات مترو ساعت ${toFa(departure)}`);
 
     const makeTime = (cls, caption, value) => {
         const box = document.createElement("div");
