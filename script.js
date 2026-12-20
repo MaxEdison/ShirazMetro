@@ -995,6 +995,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setupStationDropdown("start");
     setupStationDropdown("destination");
     setupDonation();
+    setupTripSheet();
 
     // Friday is the weekly day off in Iran: pre-select the holiday timetable
     if (new Date().getDay() === 5) $("holiday").checked = true;
