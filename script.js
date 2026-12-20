@@ -536,6 +536,7 @@ function buildScheduleItem({ departure, arrival }, index) {
 function displaySchedule(schedule, meta) {
     const list = $("schedule");
     state.schedule = schedule;
+    state.trip = buildTripModel(schedule, meta);
 
     showResultsBody();
     renderRouteTitle(meta.start, meta.destination, meta.holiday);
