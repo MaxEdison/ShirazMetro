@@ -430,6 +430,7 @@ function clearResults() {
     state.requestId++; // invalidate any in-flight request
     state.resultKey = "";
     state.schedule = [];
+    closeTrip();
     stopRefresh();
     setLoading(false);
     $("results-body").hidden = true;
