@@ -1627,8 +1627,9 @@ a {
 
 @media (max-width: 400px) {
     .route {
-        grid-template-columns: 14px minmax(0, 1fr) 42px;
-        column-gap: 8px;
+        --rail-w: 14px;
+        --rail-gap: 8px;
+        --swap-col: 42px;
     }
 
     .swap-btn {
