@@ -98,5 +98,6 @@ export const getSchedule = (req, res) => {
         destinationStation,
         schedule: fullSchedule,
         tripDuration,
+        stops,
     });
 }
