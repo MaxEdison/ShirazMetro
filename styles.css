@@ -352,10 +352,14 @@ a {
    ========================================================= */
 
 .route {
+    --rail-w: 18px;
+    --rail-gap: 10px;
+    --swap-col: 46px;
+
     position: relative;
     display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) 46px;
-    column-gap: 10px;
+    grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--swap-col);
+    column-gap: var(--rail-gap);
     align-items: center;
     margin-top: 16px;
 }
